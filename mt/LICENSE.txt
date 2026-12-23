@@ -1,0 +1,6 @@
+bergamot.js, engine.wasm: Bergamot Translator 0.4.9 (npm @browsermt/bergamot-translator), Mozilla Public License 2.0.
+Source: https://github.com/browsermt/bergamot-translator
+model-1.txt, model-2.txt, vocab.txt: Firefox Translations model en-ru, base-memory (retrain_base-memory_KJ23-iDVTcymG1ZldWY17w), Mozilla Public License 2.0.
+Source: https://github.com/mozilla/translations
+The model files are base64 text, and the weights are cut in two; otherwise unchanged.
+License text: https://www.mozilla.org/en-US/MPL/2.0/

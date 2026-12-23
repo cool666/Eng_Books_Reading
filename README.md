@@ -1,2 +1,12 @@
-# Eng_Books_Reading
-App for Eng/Ru Book Reading
+# Читалка
+
+Чтение английских книг на iPhone с переводом слов, фразовых глаголов, идиом и фраз прямо в тексте. Работает в браузере, без сервера.
+
+Книги, слова и место чтения хранятся на устройстве и, если подключить, в отдельном закрытом репозитории владельца. В этом репозитории их нет.
+
+## Чужие части
+
+- Словарь: `@langle/en-ru`, CC BY-SA 4.0 (`dict/LICENSE.txt`). `idioms.json` и `phrasal.json` составлены для этой читалки.
+- Переводчик: Bergamot и модель Firefox Translations en-ru, MPL 2.0 (`mt/LICENSE.txt`).
+- pdf.js, Apache 2.0 (`lib/pdfjs-LICENSE.txt`). JSZip 3.10.1, MIT.
+- `alice.txt`: Lewis Carroll, общественное достояние.
