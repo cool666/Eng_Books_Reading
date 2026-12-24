@@ -105,7 +105,7 @@ const Store = (() => {
     if (d?.chitalka !== 1 || typeof d.items !== 'object') throw new Error('Это не копия читалки, или файл повреждён.');
     let n = 0;
     for (const [id, o] of Object.entries(d.items)) {
-      if (!o || !/^(book|word|pos)$/.test(o.k) || !(o.t > 0)) continue;
+      if (!o || !/^(book|word|pos|mark)$/.test(o.k) || !(o.t > 0)) continue;
       const l = items.get(id); if (l && !l.del && l.t >= o.t) continue;
       if (o.k === 'book' && o.n) { if (typeof d.texts?.[id] !== 'string') continue; JSON.parse(d.texts[id]); await save('t:' + id, d.texts[id]); uploaded.delete(id); }
       const v = l?.del ? { ...o, t: Date.now() } : o;

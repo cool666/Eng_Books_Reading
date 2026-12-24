@@ -74,6 +74,9 @@ article{position:relative;max-width:36em;margin:auto;padding:28px 22px 40px;font
 article p{margin:0 0 .85em;white-space:pre-line}
 article h2{font-size:1.35em;line-height:1.2;margin:.6em 0 1em;text-wrap:balance}
 #turn{max-width:680px;margin:auto;padding:0 22px 60px;display:flex;gap:10px}#turn button{flex:1}
+#bmb svg{fill:none}#bmb.on svg{fill:currentColor}
+.bmk{position:absolute;left:5px;width:10px;height:18px;background:var(--band);clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);pointer-events:none}
+.bmr{display:flex;border-top:1px solid var(--line)}.bmr .to{flex:1;display:block;text-align:left;background:none;color:inherit;font-weight:400;padding:12px 8px 12px 20px;border-radius:0}.bmr .to span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-family:Literata,Georgia,serif}.bmr small{display:block;margin-top:4px;font-size:14px;color:var(--soft)}.bmr .bare{align-self:center;margin-right:12px}
 .hit{position:absolute;background:var(--mark);border-radius:3px;z-index:-1;pointer-events:none}
 article{z-index:0}
 #pop{position:absolute;z-index:5;background:var(--pop);color:#fff;border-radius:8px;box-shadow:0 12px 34px -8px #000a;width:min(340px,calc(100% - 20px));font-size:16px;display:flex;flex-direction:column}
@@ -144,11 +147,12 @@ textarea{height:34vh;resize:vertical}
 </div></main>
 
 <main id="reader" class="view" hidden>
-  <header><button class="bare" id="back">Книги</button><div id="where"></div><button class="bare" id="tocb">Главы</button><button class="bare" id="aa" aria-label="Размер текста">Аа</button></header>
+  <header><button class="bare" id="back">Книги</button><div id="where"></div><button class="bare" id="tocb">Главы</button><button class="bare" id="bmb" aria-label="Закладки"><svg viewBox="0 0 16 20" width="16" height="20" aria-hidden="true"><path d="M2 1.5h12v16.5l-6-4.6-6 4.6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button class="bare" id="aa" aria-label="Размер текста">Аа</button></header>
   <div id="page"><article id="text" lang="en"></article><div id="turn"><button class="line" id="prev">Назад</button><button id="next">Дальше</button></div></div>
 </main>
 
 <dialog id="toc"><div class="top"><h2>Главы</h2><button class="bare" data-close>Закрыть</button></div><div id="chaps"></div></dialog>
+<dialog id="marks"><div class="top"><h2>Закладки</h2><button class="bare" data-close>Закрыть</button></div><div class="bd"><button id="bmadd"></button><p class="note" id="bmnone">Закладка запомнит строку вверху экрана. Последнее место в каждой книге запоминается и само, без закладки.</p></div><div id="bmlist"></div></dialog>
 <dialog id="size"><div class="top"><h2>Размер текста</h2><button class="bare" data-close>Закрыть</button></div><div class="bd size"><button class="line" id="less">Меньше</button><output id="fs"></output><button class="line" id="more">Больше</button></div></dialog>
 <dialog id="new"><div class="top"><h2>Вставить текст</h2><button class="bare" data-close>Закрыть</button></div><div class="bd"><label>Название<input type="text" id="ntitle" autocomplete="off"></label><label>Английский текст<textarea id="ntext" lang="en"></textarea></label><button id="nadd">Добавить на полку</button></div></dialog>
 <dialog id="git"><div class="top"><h2>Копия в GitHub</h2><button class="bare" data-close>Закрыть</button></div><div class="bd">

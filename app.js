@@ -73,7 +73,7 @@ function drop(b) {
   const old = Store.get(b.id);
   Store.put(b.id, b.id === 'alice' ? { k: 'book', del: true } : { ...old, del: true });
   shelf();
-  const t = setTimeout(() => Store.forget(b.id), 7000);
+  const t = setTimeout(() => { Store.forget(b.id); marksOf(b.id).forEach(m => Store.remove(m.id)); }, 7000);
   toast(`«${b.title}» удалена`, 'Вернуть', async () => {
     clearTimeout(t);
     if (b.id === 'alice') Store.put('alice', { k: 'book' });
@@ -166,7 +166,7 @@ document.querySelectorAll('dialog').forEach(d => d.onclick = e => { if (e.target
 
 /* reader */
 let cur = null; // { id, title, ch: chapters, sum: characters before each chapter, all }
-let chap = 0, restoring = false;
+let chap = 0, restoring = false, spot = null; // spot: the place now at the top of the screen
 const article = $('text'), page = $('page');
 
 async function openBook(b) {
@@ -183,9 +183,30 @@ async function openBook(b) {
   $('toast').hidden = true; go('reader');
   MT.kept().then(k => k && MT.start()).catch(() => {}); // already on the device: warm it up
   const p = Store.get('p-' + b.id);
-  show(Math.min(p?.c || 0, ch.length - 1), p?.b || 0);
+  show(Math.min(p?.c || 0, ch.length - 1), p?.b || 0, p?.o || 0);
 }
-function show(c, block = 0) {
+/* A place is chapter c, paragraph b and the character o that starts the line at the top of the screen. */
+function chars(n) { // [text node, characters before it]
+  const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), out = []; let t, sum = 0;
+  while (t = w.nextNode()) { out.push([t, sum]); sum += t.length; }
+  return { out, sum };
+}
+function lineRect({ out, sum }, o) {
+  for (let i = o; i < Math.min(sum, o + 4); i++) { // a space at the end of a line has no box
+    const [t, a] = out.findLast(x => x[1] <= i), r = document.createRange(); r.setStart(t, i - a); r.setEnd(t, i - a + 1);
+    const c = r.getClientRects()[0]; if (c?.height) return c;
+  }
+  return null;
+}
+function offsetAt(n, y) {
+  const t = chars(n); let lo = 0, hi = Math.max(0, t.sum - 1);
+  while (lo < hi) { const m = lo + hi >> 1, r = lineRect(t, m); if (!r || r.bottom > y) hi = m; else lo = m + 1; }
+  return lo;
+}
+const topOf = (n, o) => (o && lineRect(chars(n), o) || n.getBoundingClientRect()).top;
+function seekTo(b, o) { const n = article.children[b]; if (n) page.scrollTop += topOf(n, o) - page.getBoundingClientRect().top - 12; }
+
+function show(c, block = 0, off = 0) {
   chap = c; hidePop(); restoring = true;
   article.replaceChildren(...cur.ch[c].b.map(([type, s], i) => {
     const n = el(type === 'h' ? 'h2' : 'p'); n.dataset.i = i;
@@ -195,22 +216,25 @@ function show(c, block = 0) {
   $('prev').disabled = c === 0; $('next').disabled = c === cur.ch.length - 1;
   $('next').textContent = c === cur.ch.length - 1 ? 'Конец книги' : 'Дальше';
   page.scrollTop = 0;
-  const seek = () => { const n = article.children[block]; if (block && n) page.scrollTop = n.offsetTop - 12; };
+  const seek = () => { if (block || off) seekTo(block, off); drawMarks(); };
   seek();
   // The book font may arrive late and shift the lines.
-  (document.fonts?.ready || Promise.resolve()).then(() => requestAnimationFrame(() => { if (page.scrollTop === 0 || block) seek(); restoring = false; place(); }));
+  (document.fonts?.ready || Promise.resolve()).then(() => requestAnimationFrame(() => { if (page.scrollTop === 0 || block || off) seek(); restoring = false; place(); }));
 }
 function place(now) {
   if (!cur || restoring || !article.children.length) return;
   const top = page.scrollTop + 14, kids = article.children;
   let lo = 0, hi = kids.length - 1;
   while (lo < hi) { const m = lo + hi >> 1; if (kids[m].offsetTop + kids[m].offsetHeight > top) hi = m; else lo = m + 1; }
-  const b = cur.ch[chap].b, before = b.slice(0, lo).reduce((n, x) => n + x[1].length, 0);
+  const y = page.getBoundingClientRect().top + 14, off = kids[lo].getBoundingClientRect().top < y ? offsetAt(kids[lo], y) : 0;
+  const b = cur.ch[chap].b, before = b.slice(0, lo).reduce((n, x) => n + x[1].length, off);
   const end = chap === cur.ch.length - 1 && page.scrollTop + page.clientHeight >= page.scrollHeight - 80;
   const pc = end ? 100 : Math.min(99, Math.floor((cur.sum[chap] + before) / cur.all * 100));
   $('where').textContent = `${cur.ch[chap].t} · ${pc}%`;
+  spot = { c: chap, b: lo, o: off, pct: pc };
   const old = Store.get('p-' + cur.id);
-  if (!old || old.c !== chap || old.b !== lo || old.pct !== pc) Store.put('p-' + cur.id, { k: 'pos', c: chap, b: lo, pct: pc }, true);
+  if (!old || old.c !== chap || old.b !== lo || (old.o || 0) !== off || old.pct !== pc) Store.put('p-' + cur.id, { k: 'pos', ...spot }, true);
+  lit();
   if (now) Store.flush();
 }
 let scrollT; page.addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(place, 300); }, { passive: true });
@@ -219,15 +243,56 @@ $('back').onclick = () => go('shelf');
 $('prev').onclick = () => show(chap - 1); $('next').onclick = () => show(chap + 1);
 $('tocb').onclick = () => {
   hidePop();
-  $('chaps').replaceChildren(...cur.ch.map((c, i) => el('button', { textContent: c.t, onclick: () => { $('toc').close(); show(i); }, ...(i === chap && { 'aria-current': 'true' }) })));
+  $('chaps').replaceChildren(...cur.ch.map((c, i) => el('button', { textContent: c.t, onclick: () => { $('toc').close(); jump(i); }, ...(i === chap && { 'aria-current': 'true' }) })));
   $('toc').showModal(); $('chaps').children[chap]?.scrollIntoView({ block: 'center' });
 };
+/* bookmarks: every book has its own */
+const marksOf = id => Store.of('mark').filter(m => m.book === id).sort((a, b) => a.c - b.c || a.b - b.b || a.o - b.o);
+function drawMarks() {
+  article.querySelectorAll('.bmk').forEach(x => x.remove());
+  if (!cur) return;
+  const zero = article.getBoundingClientRect().top;
+  for (const m of marksOf(cur.id)) {
+    const n = m.c === chap && article.children[m.b]; if (!n) continue;
+    n.append(el('i', { className: 'bmk', style: `top:${topOf(n, m.o) - zero + 4}px` }));
+  }
+  lit();
+}
+// The button is filled while a bookmark is on the screen.
+function lit() {
+  const p = page.getBoundingClientRect();
+  $('bmb').classList.toggle('on', [...article.querySelectorAll('.bmk')].some(x => { const r = x.getBoundingClientRect(); return r.bottom > p.top && r.top < p.bottom; }));
+}
+function snippet({ c, b, o }) {
+  const t = article.children[b].textContent.slice(o), next = t.length < 40 && cur.ch[c].b[b + 1]?.[1];
+  return (t + (next ? ' ' + next : '')).replace(/[\u0001\u0002]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
+}
+function jump(c, b = 0, o = 0) {
+  const from = spot, id = cur.id; show(c, b, o);
+  toast('Перешли на другое место', 'Вернуться', () => { if (view === 'reader' && cur.id === id) show(from.c, from.b, from.o); });
+}
+function marksView() {
+  const all = marksOf(cur.id), here = all.some(m => m.c === spot.c && m.b === spot.b && m.o === spot.o);
+  $('bmadd').disabled = here; $('bmadd').textContent = here ? 'Здесь закладка уже стоит' : 'Поставить закладку здесь';
+  $('bmnone').hidden = !!all.length;
+  $('bmlist').replaceChildren(...all.map(m => el('div', { className: 'bmr' },
+    el('button', { className: 'to', onclick: () => { $('marks').close(); jump(m.c, m.b, m.o); } }, el('span', { textContent: m.s, lang: 'en' }),
+      el('small', { textContent: `${cur.ch[m.c]?.t || ''} · ${m.pct}% · ${new Date(m.at).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}` })),
+    el('button', { className: 'bare', textContent: 'Удалить', 'aria-label': 'Удалить закладку', onclick: () => { Store.remove(m.id); drawMarks(); marksView(); } }))));
+}
+$('bmb').onclick = () => { hidePop(); place(); if (spot) { marksView(); $('marks').showModal(); } };
+$('bmadd').onclick = () => {
+  Store.put('m-' + cur.id + '-' + Date.now().toString(36), { k: 'mark', book: cur.id, ...spot, s: snippet(spot), at: Date.now() });
+  drawMarks(); $('marks').close(); toast('Закладка поставлена');
+};
+addEventListener('resize', () => { if (view === 'reader') drawMarks(); });
+
 let fs = +memo.get('fs', 19) || 19;
 function size(d) {
-  const keep = Store.get('p-' + cur?.id)?.b;
+  const keep = d && spot;
   fs = Math.max(15, Math.min(30, fs + d)); memo.set('fs', fs); hidePop();
   document.documentElement.style.setProperty('--fs', fs + 'px'); $('fs').textContent = fs;
-  if (d && keep != null && article.children[keep]) page.scrollTop = article.children[keep].offsetTop - 12;
+  if (keep && article.children.length) { seekTo(keep.b, keep.o); drawMarks(); }
 }
 $('aa').onclick = () => { hidePop(); $('size').showModal(); }; $('less').onclick = () => size(-1); $('more').onclick = () => size(1);
 
@@ -537,7 +602,7 @@ MT.onchange = () => { if (view === 'shelf') offer(); };
 $('mt').onclick = () => MT.start().then(() => toast('Переводчик фраз готов')).catch(() => toast('Переводчик не загрузился. Проверь интернет и повтори.', 'Понятно', null, 0));
 
 /* start */
-Store.onchange = what => { if (what === 'state') sync(); else if (view === 'shelf') shelf(); else if (view === 'words') wordsView(); };
+Store.onchange = what => { if (what === 'state') sync(); else if (view === 'shelf') shelf(); else if (view === 'words') wordsView(); else if (!restoring) drawMarks(); };
 async function start(back) {
   size(0); startDict();
   await Store.load().catch(() => {});
