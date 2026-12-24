@@ -68,7 +68,7 @@ label.chk input{width:22px;height:22px;accent-color:var(--band)}
 #reader header{display:flex;align-items:center;gap:4px;padding:2px 8px;border-bottom:1px solid var(--line)}
 #where{flex:1;text-align:center;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
 #page{position:relative;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
-article{position:relative;max-width:36em;margin:auto;padding:28px 22px 40px;font:400 var(--fs)/1.62 Literata,Georgia,serif;hyphens:manual;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent;cursor:pointer;-webkit-user-select:text;user-select:text}
+article{position:relative;max-width:36em;margin:auto;padding:28px 22px 40px;font:400 var(--fs)/1.62 var(--face,Literata,Georgia,serif);color:var(--text,var(--ink));hyphens:manual;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent;cursor:pointer;-webkit-user-select:text;user-select:text}
 #reader header,#turn,#pop{-webkit-user-select:none;user-select:none}
 ::selection{background:var(--mark)}
 article p{margin:0 0 .85em;white-space:pre-line}
@@ -108,11 +108,20 @@ dialog::backdrop{background:#0008}
 dialog .top{position:sticky;top:0;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 20px;border-bottom:1px solid var(--line)}
 dialog h2{margin:0;font-size:20px}
 dialog .bd{padding:14px 20px 20px}
-#toc button{width:100%;justify-content:flex-start;text-align:left;background:none;color:inherit;font-weight:400;padding:10px 20px;border-bottom:1px solid var(--line);border-radius:0}
+#chaps button{width:100%;justify-content:flex-start;text-align:left;background:none;color:inherit;font-weight:400;padding:10px 20px;border-bottom:1px solid var(--line);border-radius:0}
 #toc [aria-current]{background:var(--mark);font-weight:600}
 dialog .bd p,dialog .bd ol{margin:0 0 14px}dialog .bd ol{padding-left:22px}dialog .bd li{margin:0 0 8px}dialog .bd a{color:inherit}.err{color:light-dark(#b3261e,#ff9d8f);font-weight:600}
 input[type=text],input[type=password],textarea{width:100%;font:16px/1.45 Commissioner,system-ui,sans-serif;padding:10px 12px;border:2px solid var(--line);border-radius:4px;background:var(--bg);color:inherit;margin:4px 0 14px}
 textarea{height:34vh;resize:vertical}
+#look{width:min(680px,100%);max-width:none;margin:auto auto 0;max-height:60vh;border-radius:12px 12px 0 0;border-top:1px solid var(--line);box-shadow:0 -10px 40px #0005}#look::backdrop{background:none}
+#look .top{z-index:1}#look .bd{padding-bottom:calc(24px + env(safe-area-inset-bottom))}#look h3{margin:22px 0 10px;font-size:16px}#look h3:first-child{margin-top:0}#look .acts{padding:0;margin:10px 0 0}#look .err{margin:12px 0 0}
+#lform{margin-top:12px}.chips,.sw{display:flex;flex-wrap:wrap;gap:10px}.chips:empty{display:none}
+.chips button{border:1px solid color-mix(in srgb,currentColor 35%,transparent);font-weight:600;font-family:inherit;max-width:100%;overflow-wrap:anywhere}
+.sw{gap:7px 6px}.sw button,.sw label{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
+.sw label{position:relative;overflow:hidden;cursor:pointer;background:conic-gradient(#f33,#fc3,#3c5,#3cf,#35f,#c3f,#f33)}.sw label.on{background:var(--c)}
+.sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.chips [aria-pressed=true],.sw [aria-pressed=true],.sw label.on,.sw label:focus-within,.fonts [aria-pressed=true]{outline:3px solid var(--band);outline-offset:2px}
+.fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.fonts button{background:none;color:inherit;border:1px solid var(--line);font-size:18px;font-weight:400}
 .size{display:flex;align-items:center;gap:12px}.size button{flex:1}.size output{min-width:3.5em;text-align:center}
 #toast{position:fixed;left:12px;right:12px;bottom:18px;max-width:520px;margin:auto;background:var(--pop);color:#fff;border-radius:8px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;z-index:20;box-shadow:0 10px 30px #0008;min-height:52px}
 #toast span{flex:1}#toast button{background:none;color:#ffb489}
@@ -153,7 +162,23 @@ textarea{height:34vh;resize:vertical}
 
 <dialog id="toc"><div class="top"><h2>Главы</h2><button class="bare" data-close>Закрыть</button></div><div id="chaps"></div></dialog>
 <dialog id="marks"><div class="top"><h2>Закладки</h2><button class="bare" data-close>Закрыть</button></div><div class="bd"><button id="bmadd"></button><p class="note" id="bmnone">Закладка запомнит строку вверху экрана. Последнее место в каждой книге запоминается и само, без закладки.</p></div><div id="bmlist"></div></dialog>
-<dialog id="size"><div class="top"><h2>Размер текста</h2><button class="bare" data-close>Закрыть</button></div><div class="bd size"><button class="line" id="less">Меньше</button><output id="fs"></output><button class="line" id="more">Больше</button></div></dialog>
+<dialog id="look"><div class="top"><h2>Вид текста</h2><button class="bare" data-close>Готово</button></div><div class="bd">
+  <h3>Мои пресеты</h3>
+  <div class="chips" id="lmine"></div>
+  <div class="acts" id="lacts"><button class="line" id="lsave">Сохранить текущий вид</button><button class="line" id="lupd" hidden></button><button class="line" id="ldel" hidden></button></div>
+  <form id="lform" hidden><label>Название пресета<input type="text" id="lname" maxlength="24" autocomplete="off" enterkeyhint="done"></label><button>Сохранить</button></form>
+  <h3>Размер</h3>
+  <div class="size"><button class="line" id="less">Меньше</button><output id="fs"></output><button class="line" id="more">Больше</button></div>
+  <h3>Готовые цвета</h3>
+  <div class="chips" id="lready"></div>
+  <h3>Цвет текста</h3>
+  <div class="sw" id="link"></div>
+  <h3>Цвет фона</h3>
+  <div class="sw" id="lbg"></div>
+  <p class="err" id="lwarn" role="status" hidden>Текст плохо виден на этом фоне. Выбери цвета дальше друг от друга.</p>
+  <h3>Шрифт</h3>
+  <div class="fonts" id="lfont"></div>
+</div></dialog>
 <dialog id="new"><div class="top"><h2>Вставить текст</h2><button class="bare" data-close>Закрыть</button></div><div class="bd"><label>Название<input type="text" id="ntitle" autocomplete="off"></label><label>Английский текст<textarea id="ntext" lang="en"></textarea></label><button id="nadd">Добавить на полку</button></div></dialog>
 <dialog id="git"><div class="top"><h2>Копия в GitHub</h2><button class="bare" data-close>Закрыть</button></div><div class="bd">
   <p>Книги, слова и место чтения будут копироваться в твоё закрытое хранилище. Это бесплатно и не зависит от подписок.</p>

@@ -158,6 +158,7 @@ let view = 'shelf';
 function go(v) {
   if (view === 'reader' && v !== 'reader') { place(true); hidePop(); }
   view = v; for (const id of ['shelf', 'words', 'reader']) $(id).hidden = id !== v;
+  paintLook();
   if (v === 'shelf') shelf(); if (v === 'words') wordsView();
 }
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
@@ -287,14 +288,89 @@ $('bmadd').onclick = () => {
 };
 addEventListener('resize', () => { if (view === 'reader') drawMarks(); });
 
-let fs = +memo.get('fs', 19) || 19;
-function size(d) {
-  const keep = d && spot;
-  fs = Math.max(15, Math.min(30, fs + d)); memo.set('fs', fs); hidePop();
-  document.documentElement.style.setProperty('--fs', fs + 'px'); $('fs').textContent = fs;
-  if (keep && article.children.length) { seekTo(keep.b, keep.o); drawMarks(); }
+/* how the text looks: font, size and colours; ink and bg are null while they follow the system */
+const FONTS = [['Literata', 'Literata,Georgia,serif'], ['New York', 'ui-serif'], ['Georgia'], ['Charter'], ['Palatino'], ['Iowan Old Style'], ['Times New Roman'], ['Commissioner', 'Commissioner,system-ui,sans-serif'],
+  ['Системный', '-apple-system,system-ui,sans-serif'], ['Avenir Next'], ['Helvetica Neue'], ['Verdana'], ['American Typewriter']].map(([name, css]) => ({ name, css: css || `"${name}",Georgia,serif`, own: css }));
+const READY = [['Как в системе', null, null], ['Белая', '#161412', '#ffffff'], ['Сепия', '#4a3a28', '#f4ecd8'], ['Зелёная', '#1d3323', '#dfeedd'], ['Серая', '#ececee', '#4a4a4d'], ['Ночь', '#e9e4de', '#141312'], ['Чёрная', '#b9b4ae', '#000000']];
+const INKS = { 'Чёрный': '#000000', 'Почти чёрный': '#161412', 'Тёмно-серый': '#4b4844', 'Коричневый': '#4a3a28', 'Синий': '#1c3557', 'Зелёный': '#1d3323', 'Бордовый': '#5b1f2e', 'Серый': '#8a8680', 'Светло-серый': '#b9b4ae', 'Песочный': '#f0d9a8', 'Почти белый': '#e9e4de', 'Белый': '#ffffff' };
+const PAPERS = { 'Белый': '#ffffff', 'Молочный': '#faf7f0', 'Сепия': '#f4ecd8', 'Песочный': '#e9dcc0', 'Розовый': '#fbe6e4', 'Зелёный': '#dfeedd', 'Голубой': '#dce9f5', 'Светло-серый': '#d4d4d7', 'Серый': '#4a4a4d', 'Тёмно-синий': '#1e2430', 'Почти чёрный': '#141312', 'Чёрный': '#000000' };
+const HEX = /^#[0-9a-f]{6}$/i, sizeOk = n => Math.max(15, Math.min(30, Math.round(+n) || 19));
+// Anything read back, from this device or from a copy, passes through here.
+const tidy = o => ({ font: FONTS.some(f => f.name === o?.font) ? o.font : 'Literata', size: sizeOk(o?.size), ...HEX.test(o?.ink) && HEX.test(o?.bg) ? { ink: o.ink.toLowerCase(), bg: o.bg.toLowerCase() } : { ink: null, bg: null } });
+let L = (() => { let o; try { o = JSON.parse(memo.get('look', 'null')); } catch {} return { ...tidy(o || { size: memo.get('fs', 19) }), from: o?.from || null }; })(), gone = null;
+
+const light = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const same = (a, b) => ['font', 'size', 'ink', 'bg'].every(k => a[k] === b[k]);
+const face = name => FONTS.find(f => f.name === name).css;
+
+function paintLook() {
+  const s = document.documentElement.style, on = view === 'reader' && L.bg, meta = document.querySelector('meta[name=theme-color]');
+  s.setProperty('--fs', L.size + 'px'); s.setProperty('--face', face(L.font));
+  // Buttons stay readable even if the chosen colours are too close to each other.
+  const ui = on && (contrast(L.ink, L.bg) >= 4.5 ? L.ink : light(L.bg) > .18 ? '#000000' : '#ffffff'), mix = (c, n) => `color-mix(in srgb,${c} ${n}%,${L.bg})`;
+  const v = on ? { '--bg': L.bg, '--ink': ui, '--text': L.ink, '--soft': mix(ui, 74), '--line': mix(ui, 20), '--mark': mix('#ff6b1f', 34), 'color-scheme': light(L.bg) > .18 ? 'light' : 'dark' } : {};
+  for (const k of ['--bg', '--ink', '--text', '--soft', '--line', '--mark', 'color-scheme']) k in v ? s.setProperty(k, v[k]) : s.removeProperty(k);
+  if (on) meta ? meta.content = L.bg : document.head.append(el('meta', { name: 'theme-color', content: L.bg })); else meta?.remove();
 }
-$('aa').onclick = () => { hidePop(); $('size').showModal(); }; $('less').onclick = () => size(-1); $('more').onclick = () => size(1);
+function setLook(change) {
+  const keep = spot, book = cur?.id, moved = 'font' in change || 'size' in change;
+  L = { ...L, ...change }; memo.set('look', JSON.stringify(L)); hidePop(); paintLook();
+  if (moved && view === 'reader' && keep && article.children.length) {
+    const c = chap, back = () => { if (cur?.id === book && chap === c) { seekTo(keep.b, keep.o); drawMarks(); } };
+    back(); document.fonts?.ready.then(back);
+  }
+  if ($('look').open) lookView();
+}
+// Only fonts this device has are offered.
+const have = (() => {
+  let list; const g = document.createElement('canvas').getContext('2d'), w = f => { g.font = '40px ' + f; return g.measureText('mmMWQgil0987 the quick').width; };
+  return () => list ||= FONTS.filter(f => f.own && f.own !== 'ui-serif' || ['monospace', 'sans-serif'].some(b => w((f.own || `"${f.name}"`) + ',' + b) !== w(b)));
+})();
+function pickColor(k, v) { // a colour needs its pair: take the one now on the screen
+  const dark = matchMedia('(prefers-color-scheme:dark)').matches;
+  setLook({ ink: L.ink || (dark ? '#e9e4de' : '#161412'), bg: L.bg || (dark ? '#141312' : '#ffffff'), [k]: v });
+}
+function swatches(box, k, set) {
+  const own = L[k] && !Object.values(set).includes(L[k]), old = box.querySelector('label');
+  // The colour input stays in place while its picker is open.
+  const lab = old || el('label', { title: 'Свой цвет' }, el('input', { type: 'color', 'aria-label': k === 'ink' ? 'Свой цвет текста' : 'Свой цвет фона', oninput: e => pickColor(k, e.target.value) }));
+  lab.classList.toggle('on', !!own); lab.style.setProperty('--c', own ? L[k] : ''); if (L[k]) lab.firstChild.value = L[k];
+  box.querySelectorAll('button').forEach(b => b.remove());
+  if (!old) box.append(lab);
+  lab.before(...Object.entries(set).map(([name, c]) => el('button', { type: 'button', style: `background:${c}`, 'aria-label': name, title: name, 'aria-pressed': L[k] === c, onclick: () => pickColor(k, c) })));
+}
+const mine = () => Store.of('look').sort((a, b) => a.at - b.at).map(o => ({ id: o.id, name: String(o.name), at: o.at, ...tidy(o) }));
+function lookView() {
+  const all = mine(), from = all.find(p => p.id === L.from), is = from && same(from, L);
+  const paint = p => p.bg ? `background:${p.bg};color:${p.ink}` : 'background:var(--bg);color:var(--ink)';
+  $('lmine').replaceChildren(...all.map(p => el('button', { style: `${paint(p)};font-family:${face(p.font).replace(/"/g, "'")}`, textContent: p.name, 'aria-pressed': !!is && p === from, onclick: () => { gone = null; setLook({ ...tidy(p), from: p.id }); } })));
+  $('lupd').hidden = !from || is; $('lupd').textContent = from ? `Обновить «${from.name}»` : '';
+  $('ldel').hidden = !gone && !is; $('ldel').textContent = gone ? `Вернуть «${gone.name}»` : from ? `Удалить «${from.name}»` : '';
+  $('fs').textContent = L.size; $('less').disabled = L.size <= 15; $('more').disabled = L.size >= 30;
+  $('lready').replaceChildren(...READY.map(([name, ink, bg]) => el('button', { style: paint({ ink, bg }), textContent: name, 'aria-pressed': L.ink === ink && L.bg === bg, onclick: () => setLook({ ink, bg }) })));
+  swatches($('link'), 'ink', INKS); swatches($('lbg'), 'bg', PAPERS);
+  $('lwarn').hidden = !L.bg || contrast(L.ink, L.bg) >= 4.5;
+  $('lfont').replaceChildren(...have().map(f => el('button', { style: `font-family:${f.css.replace(/"/g, "'")}`, textContent: f.name, 'aria-pressed': L.font === f.name, onclick: () => setLook({ font: f.name }) })));
+}
+const savePreset = (id, name, at) => { gone = null; const { from, ...o } = L; Store.put(id, { k: 'look', name, at, ...o }); setLook({ from: id }); };
+$('lsave').onclick = () => {
+  const names = new Set(mine().map(p => p.name)); let n = 1; while (names.has('Мой ' + n)) n++;
+  $('lform').hidden = false; $('lacts').hidden = true; $('lname').value = 'Мой ' + n; $('lname').focus(); $('lname').select();
+};
+$('lform').onsubmit = e => {
+  e.preventDefault(); const name = $('lname').value.trim(); if (!name) return $('lname').focus();
+  const old = mine().find(p => p.name.toLowerCase() === name.toLowerCase());
+  $('lform').hidden = true; $('lacts').hidden = false; $('lname').blur();
+  savePreset(old?.id || 'l-' + newId(), name, old?.at || Date.now());
+};
+$('lupd').onclick = () => { const p = mine().find(p => p.id === L.from); savePreset(p.id, p.name, p.at); };
+$('ldel').onclick = () => {
+  if (gone) { const { id, ...o } = gone; gone = null; Store.put(id, { k: 'look', ...o }); return setLook({ from: id }); }
+  gone = mine().find(p => p.id === L.from); Store.remove(gone.id); setLook({ from: null });
+};
+$('aa').onclick = () => { hidePop(); place(); gone = null; $('lform').hidden = true; $('lacts').hidden = false; $('look').showModal(); lookView(); };
+$('less').onclick = () => setLook({ size: sizeOk(L.size - 1) }); $('more').onclick = () => setLook({ size: sizeOk(L.size + 1) });
 
 /* the hint */
 const WORD = /[A-Za-z\u00c0-\u024f]+(?:['’][A-Za-z]+)*/g;
@@ -602,9 +678,9 @@ MT.onchange = () => { if (view === 'shelf') offer(); };
 $('mt').onclick = () => MT.start().then(() => toast('Переводчик фраз готов')).catch(() => toast('Переводчик не загрузился. Проверь интернет и повтори.', 'Понятно', null, 0));
 
 /* start */
-Store.onchange = what => { if (what === 'state') sync(); else if (view === 'shelf') shelf(); else if (view === 'words') wordsView(); else if (!restoring) drawMarks(); };
+Store.onchange = what => { if (what === 'state') sync(); else if (view === 'shelf') shelf(); else if (view === 'words') wordsView(); else { if (!restoring) drawMarks(); if ($('look').open) lookView(); } };
 async function start(back) {
-  size(0); startDict();
+  paintLook(); startDict();
   await Store.load().catch(() => {});
   shelf();
   if (back?.title) $('ntitle').value = back.title;
